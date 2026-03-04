@@ -1,26 +1,24 @@
 module.exports = {
   apps: [{
-    name: 'property-manager-frontend',
+    name: 'pm-frontend',
     script: 'npm',
-    args: 'run preview',
+    args: 'run dev -- --host',
     interpreter: 'none',
-    cwd: '/home/grimspyder/.openclaw/workspace/property-manager-frontend',
-    instances: 2,
-    exec_mode: 'cluster',
+    cwd: '/home/grimspyder/property-manager-frontend',
+    instances: 1,
+    exec_mode: 'fork',
     autorestart: true,
     watch: false,
     max_memory_restart: '300M',
     env: {
-      NODE_ENV: 'development',
-      PORT: 3021
+      NODE_ENV: 'development'
     },
     env_production: {
-      NODE_ENV: 'production',
-      PORT: 3021
+      NODE_ENV: 'production'
     },
-    error_file: '/home/grimspyder/.pm2/logs/property-manager-frontend-error.log',
-    out_file: '/home/grimspyder/.pm2/logs/property-manager-frontend-out.log',
-    log_file: '/home/grimspyder/.pm2/logs/property-manager-frontend-combined.log',
+    error_file: '/home/grimspyder/.pm2/logs/pm-frontend-error.log',
+    out_file: '/home/grimspyder/.pm2/logs/pm-frontend-out.log',
+    log_file: '/home/grimspyder/.pm2/logs/pm-frontend-combined.log',
     time: true,
     max_restarts: 10,
     min_uptime: '10s',

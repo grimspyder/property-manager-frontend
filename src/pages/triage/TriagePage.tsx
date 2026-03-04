@@ -1,9 +1,22 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 
 interface TriagePageProps {
   onLogout: () => void;
   resultsMode?: boolean;
+}
+
+interface TriageResult {
+  id: string;
+  category: string;
+  priority: number;
+  priorityLabel: string;
+  reasoning: string;
+  estimatedCost: string;
+  suggestedContractor: string;
+  recommendedResponseTime: string;
+  requiresImmediateAttention: boolean;
+  safetyFlags: string[];
 }
 
 export default function TriagePage({ onLogout, resultsMode }: TriagePageProps) {
@@ -17,6 +30,19 @@ export default function TriagePage({ onLogout, resultsMode }: TriagePageProps) {
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [triageResult, setTriageResult] = useState<TriageResult | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Fetch triage result when in results mode
+  useEffect(() => {
+    if (resultsMode && id) {
+      // For now, use the result from navigation state or localStorage
+      const stored = localStorage.getItem(`triage-${id}`);
+      if (stored) {
+        setTriageResult(JSON.parse(stored));
+      }
+    }
+  }, [resultsMode, id]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -29,7 +55,7 @@ export default function TriagePage({ onLogout, resultsMode }: TriagePageProps) {
     setUploadedFiles(uploadedFiles.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: Record<string, string> = {};
 
@@ -41,11 +67,34 @@ export default function TriagePage({ onLogout, resultsMode }: TriagePageProps) {
       return;
     }
 
-    // Mock submission
-    setSubmitted(true);
-    setTimeout(() => {
-      navigate('/history');
-    }, 1500);
+    // Submit to backend API
+    try {
+      const response = await fetch('/api/triage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description: description,
+          propertyType: 'apartment',
+          unitId: property,
+          additionalContext: `Category: ${category}, Priority: ${priority}`
+        })
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        // Store result for display on results page
+        localStorage.setItem(`triage-${result.id}`, JSON.stringify(result));
+        setSubmitted(true);
+        // Navigate to results page with the triage ID
+        setTimeout(() => {
+          navigate(`/triage/results/${result.id}`);
+        }, 1500);
+      } else {
+        setErrors({ general: 'Failed to submit request. Please try again.' });
+      }
+    } catch (error) {
+      setErrors({ general: 'Network error. Please check connection.' });
+    }
   };
 
   const handleCancel = () => {
@@ -79,29 +128,44 @@ export default function TriagePage({ onLogout, resultsMode }: TriagePageProps) {
         <main style={{ flex: 1, padding: '2rem' }}>
           <h1>AI Classification Results</h1>
           
-          <div style={{ marginTop: '2rem', border: '1px solid #ddd', padding: '2rem', borderRadius: '8px' }}>
-            <h2>AI Classification</h2>
-            <p><strong>Category:</strong> HVAC Repair</p>
-            <p><strong>Confidence:</strong> 92%</p>
-            <p><strong>Recommended Priority:</strong> High</p>
-            <p><strong>Reasoning:</strong> Temperature complaint in summer months typically indicates urgent HVAC issues.</p>
-            
-            <h3>Suggested Actions</h3>
-            <ul>
-              <li>Check refrigerant levels</li>
-              <li>Inspect thermostat settings</li>
-              <li>Schedule professional HVAC inspection</li>
-            </ul>
-
-            <div style={{ marginTop: '2rem', display: 'flex', gap: '1rem' }}>
-              <button onClick={handleAccept} style={{ padding: '0.75rem 1.5rem' }}>
-                Accept
-              </button>
-              <button onClick={handleRequestReview} style={{ padding: '0.75rem 1.5rem' }}>
-                Request Review
-              </button>
+          {!triageResult ? (
+            <div style={{ marginTop: '2rem', padding: '1rem', background: '#fff3cd', borderRadius: '8px' }}>
+              Loading results...
             </div>
-          </div>
+          ) : (
+            <div style={{ marginTop: '2rem', border: '1px solid #ddd', padding: '2rem', borderRadius: '8px' }}>
+              <h2>AI Classification</h2>
+              <p><strong>Request ID:</strong> {triageResult.id}</p>
+              <p><strong>Category:</strong> {triageResult.category}</p>
+              <p><strong>Priority:</strong> {triageResult.priorityLabel} ({triageResult.priority}/10)</p>
+              <p><strong>Estimated Cost:</strong> {triageResult.estimatedCost}</p>
+              <p><strong>Response Time:</strong> {triageResult.recommendedResponseTime}</p>
+              {triageResult.requiresImmediateAttention && (
+                <p style={{ color: 'red', fontWeight: 'bold' }}>⚠️ Requires Immediate Attention</p>
+              )}
+              <p><strong>Reasoning:</strong> {triageResult.reasoning}</p>
+              
+              {triageResult.safetyFlags && triageResult.safetyFlags.length > 0 && (
+                <>
+                  <h3>Safety Flags</h3>
+                  <ul>
+                    {triageResult.safetyFlags.map((flag, idx) => (
+                      <li key={idx}>{flag}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              <div style={{ marginTop: '2rem', display: 'flex', gap: '1rem' }}>
+                <button onClick={handleAccept} style={{ padding: '0.75rem 1.5rem' }}>
+                  Accept
+                </button>
+                <button onClick={handleRequestReview} style={{ padding: '0.75rem 1.5rem' }}>
+                  Request Review
+                </button>
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );
