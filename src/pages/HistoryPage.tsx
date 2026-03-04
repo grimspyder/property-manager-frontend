@@ -1,8 +1,19 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 interface HistoryPageProps {
   onLogout: () => void;
+}
+
+interface TriageItem {
+  id: string;
+  category: string;
+  priorityLabel: string;
+  status: string;
+  createdAt: string;
+  unitId?: string;
+  reviewRequested?: boolean;
+  accepted?: boolean;
 }
 
 const mockRequests = [
@@ -21,8 +32,53 @@ export default function HistoryPage({ onLogout }: HistoryPageProps) {
   const [sortAsc, setSortAsc] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [realRequests, setRealRequests] = useState<TriageItem[]>([]);
 
-  const filteredRequests = mockRequests.filter(req => {
+  // Load real triage data from localStorage
+  useEffect(() => {
+    const history = JSON.parse(localStorage.getItem('triageHistory') || '[]');
+    const reviewQueue = JSON.parse(localStorage.getItem('reviewQueue') || '[]');
+    
+    // Also scan localStorage for any triage-* items
+    const items: TriageItem[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('triage-')) {
+        try {
+          const data = JSON.parse(localStorage.getItem(key) || '{}');
+          items.push({
+            id: data.id || key.replace('triage-', ''),
+            category: data.category || 'Unknown',
+            priorityLabel: data.priorityLabel || 'medium',
+            status: data.status || 'pending',
+            createdAt: data.reviewRequestedAt || data.acceptedAt || new Date().toISOString(),
+            unitId: data.unitId,
+            reviewRequested: data.reviewRequested,
+            accepted: data.accepted
+          });
+        } catch (e) {
+          // Skip invalid items
+        }
+      }
+    }
+    
+    setRealRequests(items);
+  }, []);
+
+  // Combine real and mock requests
+  const allRequests = [
+    ...realRequests.map(r => ({
+      id: r.id,
+      property: r.unitId || 'Unknown Property',
+      category: r.category,
+      status: r.status,
+      priority: r.priorityLabel.toLowerCase(),
+      date: r.createdAt.split('T')[0]
+    })),
+    ...mockRequests
+  ];
+
+  const filteredRequests = allRequests.filter(req => {
     const matchesSearch = !searchTerm || 
       req.property.toLowerCase().includes(searchTerm.toLowerCase()) ||
       req.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -53,8 +109,12 @@ export default function HistoryPage({ onLogout }: HistoryPageProps) {
   };
 
   const handleRowClick = (id: string) => {
-    // Open detail modal (simplified - just show alert)
-    alert(`Request Details for ${id}`);
+    // Navigate to the triage results page for this ID
+    if (id.startsWith('trg-') || localStorage.getItem(`triage-${id}`)) {
+      navigate(`/triage/results/${id}`);
+    } else {
+      alert(`Request Details for ${id} (mock data - no details available)`);
+    }
   };
 
   return (

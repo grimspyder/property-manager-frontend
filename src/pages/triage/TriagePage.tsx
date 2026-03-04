@@ -102,11 +102,64 @@ export default function TriagePage({ onLogout, resultsMode }: TriagePageProps) {
   };
 
   const handleAccept = () => {
-    alert('Classification accepted');
+    if (triageResult) {
+      // Mark as accepted in localStorage
+      const acceptedItem = {
+        ...triageResult,
+        accepted: true,
+        acceptedAt: new Date().toISOString(),
+        status: 'approved'
+      };
+      localStorage.setItem(`triage-${triageResult.id}`, JSON.stringify(acceptedItem));
+      
+      // Add to approved history
+      const history = JSON.parse(localStorage.getItem('triageHistory') || '[]');
+      history.unshift({
+        id: triageResult.id,
+        category: triageResult.category,
+        priority: triageResult.priorityLabel,
+        status: 'approved',
+        createdAt: new Date().toISOString()
+      });
+      localStorage.setItem('triageHistory', JSON.stringify(history));
+      
+      alert('Classification accepted and saved to history.');
+      
+      // Navigate to history
+      setTimeout(() => {
+        navigate('/history');
+      }, 1000);
+    }
   };
 
   const handleRequestReview = () => {
-    alert('Review requested');
+    if (triageResult) {
+      // Mark for review in localStorage
+      const reviewItem = {
+        ...triageResult,
+        reviewRequested: true,
+        reviewRequestedAt: new Date().toISOString(),
+        status: 'pending_review'
+      };
+      localStorage.setItem(`triage-${triageResult.id}`, JSON.stringify(reviewItem));
+      
+      // Add to history/review queue
+      const reviewQueue = JSON.parse(localStorage.getItem('reviewQueue') || '[]');
+      reviewQueue.push({
+        id: triageResult.id,
+        category: triageResult.category,
+        priority: triageResult.priorityLabel,
+        requestedAt: new Date().toISOString()
+      });
+      localStorage.setItem('reviewQueue', JSON.stringify(reviewQueue));
+      
+      alert('Review requested. This triage has been flagged for manual review and added to the review queue.');
+      
+      // Navigate to history page to see it in the list
+      setTimeout(() => {
+        navigate('/history');
+      }, 1000);
+    }
   };
 
   // Results mode
